@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CV Builder - Générateur de CV Professionnel</title>
+
+  <!-- Google Fonts & Font Awesome -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+
+  <!-- html2canvas + jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js">
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js">
+  </script>
+
+  <style>
+    /* ============================================================
+       RESET & VARIABLES
+       ============================================================ */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #f0f2f5;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --text-light: #64748b;
+      --border: #e2e8f0;
+      --primary: #4f46e5;
+      --primary-light: #818cf8;
+      --primary-dark: #4338ca;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+      --radius: 16px;
+      --sidebar-bg: #1e293b;
+      --sidebar-text: #f1f5f9;
+      --card-bg: #ffffff;
+      --transition: 0.3s ease;
+      --step-indicator: #4f46e5;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --text: #f1f5f9;
+      --text-light: #94a3b8;
+      --border: #334155;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      --card-bg: #1e293b;
+      --sidebar-bg: #0f172a;
+      --sidebar-text: #e2e8f0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      transition: background var(--transition), color var(--transition);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    /* ============================================================
+       LAYOUT
+       ============================================================ */
+    .app {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 28px;
+      height: calc(100vh - 40px);
+    }
+
+    @media (max-width: 1024px) {
+      .app {
+        grid-template-columns: 1fr;
+        height: auto;
+        gap: 30px;
+      }
+    }
+
+    /* ============================================================
+       PANELS
+       ============================================================ */
+    .panel {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px 30px;
+      overflow-y: auto;
+      transition: background var(--transition), box-shadow var(--transition);
+    }
+
+    .panel::-webkit-scrollbar {
+      width: 5px;
+    }
+    .panel::-webkit-scrollbar-thumb {
+      background: var(--primary);
+      border-radius: 8px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .panel-header h2 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .panel-header h2 i {
+      color: var(--primary);
+    }
+
+    /* ============================================================
+       STEP INDICATOR
+       ============================================================ */
+    .step-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .step-dot {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-light);
+      transition: color 0.3s;
+    }
+
+    .step-dot .circle {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--border);
+      color: var(--text-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 0.8rem;
+      transition: all 0.3s;
+    }
+
+    .step-dot.active .circle {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3);
+    }
+
+    .step-dot.done .circle {
+      background: var(--primary-light);
+      color: #fff;
+    }
+
+    .step-dot .label {
+      display: none;
+    }
+
+    @media (min-width: 600px) {
+      .step-dot .label {
+        display: inline;
+      }
+    }
+
+    .step-line {
+      flex: 1;
+      height: 2px;
+      background: var(--border);
+      min-width: 10px;
+    }
+
+    .step-line.done {
+      background: var(--primary-light);
+    }
+
+    /* ============================================================
+       FORM STEPS
+       ============================================================ */
+    .form-step {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .form-step.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .form-step h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .form-step .subtitle {
+      color: var(--text-light);
+      font-size: 0.9rem;
+      margin-bottom: 18px;
+    }
+
+    /* ============================================================
+       FORM ELEMENTS
+       ============================================================ */
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: 500;
+      font-size: 0.85rem;
+      margin-bottom: 5px;
+      color: var(--text-light);
+    }
+
+    .form-group label .required {
+      color: #ef4444;
+      margin-left: 2px;
+    }
+
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-family: inherit;
+      transition: border var(--transition), box-shadow var(--transition);
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 600px) {
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Photo upload */
+    .photo-upload {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .photo-upload .avatar-preview {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      background: var(--border);
+      object-fit: cover;
+      border: 2px solid var(--primary);
+    }
+
+    .photo-upload .upload-btn {
+      background: var(--bg);
+      border: 1.5px dashed var(--border);
+      border-radius: 10px;
+      padding: 8px 18px;
+      font-size: 0.85rem;
+      color: var(--text-light);
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .photo-upload .upload-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .photo-upload input[type="file"] {
+      display: none;
+    }
+
+    /* ============================================================
+       DYNAMIC ENTRIES (expériences, formations)
+       ============================================================ */
+    .entry-container {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 6px;
+    }
+
+    .entry-card {
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 18px 16px;
+      border: 1px solid var(--border);
+      position: relative;
+      transition: background var(--transition);
+    }
+
+    .entry-card .remove-btn {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      background: none;
+      border: none;
+      color: #ef4444;
+      font-size: 1.1rem;
+      cursor: pointer;
+      opacity: 0.5;
+      transition: opacity 0.2s;
+    }
+
+    .entry-card .remove-btn:hover {
+      opacity: 1;
+    }
+
+    .btn-add {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 8px 20px;
+      border-radius: 8px;
+      font-weight: 500;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s;
+      margin-top: 4px;
+    }
+
+    .btn-add:hover {
+      background: var(--primary-dark);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-weight: 500;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .btn-secondary:hover {
+      background: var(--border);
+    }
+
+    /* Tags (compétences, centres d'intérêt) */
+    .tags-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .tag {
+      background: var(--primary);
+      color: #fff;
+      padding: 4px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tag .remove-tag {
+      cursor: pointer;
+      opacity: 0.7;
+      font-size: 0.9rem;
+    }
+    .tag .remove-tag:hover {
+      opacity: 1;
+    }
+
+    .tag-input-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .tag-input-group input {
+      flex: 1;
+      min-width: 120px;
+    }
+
+    /* ============================================================
+       NAVIGATION BUTTONS
+       ============================================================ */
+    .step-nav {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 28px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .step-nav .btn-nav {
+      padding: 10px 28px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-nav.prev {
+      background: var(--bg);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+    }
+    .btn-nav.prev:hover {
+      background: var(--border);
+    }
+
+    .btn-nav.next {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-nav.next:hover {
+      background: var(--primary-dark);
+    }
+
+    .btn-nav.next:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* ============================================================
+       PREVIEW TOOLBAR
+       ============================================================ */
+    .preview-toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .preview-toolbar button {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 500;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+      background: var(--bg);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+    }
+
+    .preview-toolbar button:hover {
+      border-color: var(--primary);
+    }
+
+    .preview-toolbar button.active {
+      border-color: var(--primary);
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-pdf {
+      background: #16a34a !important;
+      color: #fff !important;
+      border-color: #16a34a !important;
+    }
+    .btn-pdf:hover {
+      background: #15803d !important;
+    }
+
+    .btn-dark-toggle {
+      background: var(--bg);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+    }
+
+    /* ============================================================
+       CV PREVIEW
+       ============================================================ */
+    .cv-preview-wrapper {
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 20px;
+      transition: background var(--transition);
+    }
+
+    #cv-preview {
+      background: #ffffff;
+      color: #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+      font-family: 'Inter', sans-serif;
+      max-width: 100%;
+      margin: 0 auto;
+    }
+
+    /* ----- TEMPLATE MODERN (sidebar) ----- */
+    .cv-modern {
+      display: grid;
+      grid-template-columns: 30% 70%;
+      min-height: 600px;
+    }
+
+    .cv-modern .sidebar {
+      background: var(--sidebar-bg);
+      color: var(--sidebar-text);
+      padding: 28px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .cv-modern .sidebar .photo {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid rgba(255, 255, 255, 0.25);
+      margin: 0 auto 10px;
+      display: block;
+      background: #64748b;
+    }
+
+    .cv-modern .sidebar .section-title {
+      font-weight: 600;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.12);
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+    }
+
+    .cv-modern .sidebar .contact-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      margin-bottom: 6px;
+      word-break: break-word;
+    }
+
+    .cv-modern .sidebar .contact-item i {
+      width: 18px;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    .cv-modern .sidebar .skill-tag {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 4px 14px;
+      border-radius: 16px;
+      font-size: 0.75rem;
+      display: inline-block;
+      margin: 3px 4px 3px 0;
+    }
+
+    .cv-modern .sidebar .interest-tag {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 4px 14px;
+      border-radius: 16px;
+      font-size: 0.75rem;
+      display: inline-block;
+      margin: 3px 4px 3px 0;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .cv-modern .main {
+      padding: 30px 34px;
+      background: #fff;
+    }
+
+    .cv-modern .main .name {
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: #0f172a;
+      letter-spacing: -0.5px;
+    }
+
+    .cv-modern .main .title {
+      font-size: 1rem;
+      font-weight: 500;
+      color: #4f46e5;
+      margin-bottom: 14px;
+      letter-spacing: 0.3px;
+    }
+
+    .cv-modern .main .summary {
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: #334155;
+      margin-bottom: 20px;
+    }
+
+    .cv-modern .main .exp-item,
+    .cv-modern .main .edu-item {
+      margin-bottom: 16px;
+    }
+
+    .cv-modern .main .exp-item .exp-header,
+    .cv-modern .main .edu-item .edu-header {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 0.95rem;
+      flex-wrap: wrap;
+    }
+
+    .cv-modern .main .exp-item .exp-sub,
+    .cv-modern .main .edu-item .edu-sub {
+      font-weight: 500;
+      color: #475569;
+      font-size: 0.85rem;
+    }
+
+    .cv-modern .main .exp-item .exp-desc {
+      font-size: 0.85rem;
+      color: #475569;
+      margin-top: 4px;
+      line-height: 1.5;
+      padding-left: 0;
+      list-style-type: none;
+    }
+
+    .cv-modern .main .exp-item .exp-desc li {
+      margin-bottom: 2px;
+    }
+
+    .cv-modern .main .section-title-main {
+      font-weight: 700;
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 5px;
+      margin: 22px 0 14px 0;
+      color: #0f172a;
+    }
+
+    /* Responsive preview */
+    @media (max-width: 700px) {
+      .cv-modern {
+        grid-template-columns: 1fr;
+      }
+      .cv-modern .sidebar .photo {
+        width: 90px;
+        height: 90px;
+      }
+      .cv-modern .main .name {
+        font-size: 1.6rem;
+      }
+    }
+
+    /* ============================================================
+       TOAST
+       ============================================================ */
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      background: #1e293b;
+      color: #f1f5f9;
+      padding: 14px 26px;
+      border-radius: 12px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+      z-index: 999;
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all 0.4s ease;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* ============================================================
+       UTILS
+       ============================================================ */
+    .hidden {
+      display: none !important;
+    }
+
+    .text-center {
+      text-align: center;
+    }
+
+    .mt-8 {
+      margin-top: 8px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="app">
+    <!-- ==========================================================
+    FORM PANEL
+    ========================================================== -->
+    <div class="panel" id="formPanel">
+      <div class="panel-header">
+        <h2><i class="fas fa-file-pen"></i> CV Builder</h2>
+        <button class="btn-secondary" id="clearDataBtn" title="Effacer toutes les données">
+          <i class="fas fa-trash-alt"></i> Effacer
+        </button>
+      </div>
+
+      <!-- Step indicator -->
+      <div class="step-indicator" id="stepIndicator">
+        <!-- Généré par JS -->
+      </div>
+
+      <!-- ===== STEP 1 : Informations personnelles ===== -->
+      <div class="form-step active" data-step="1">
+        <h3>Informations personnelles</h3>
+        <p class="subtitle">Commencez par vos informations de base</p>
+
+        <div class="form-group">
+          <label>Photo de profil</label>
+          <div class="photo-upload">
+            <img id="photoPreview" class="avatar-preview" src="" alt="Photo" />
+            <label class="upload-btn" for="photoInput">
+              <i class="fas fa-cloud-upload-alt"></i> Parcourir
+            </label>
+            <input type="file" id="photoInput" accept="image/*" />
+            <span style="font-size:0.75rem; color:var(--text-light);">JPG, PNG (max. 5MB)</span>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Nom complet <span class="required">*</span></label>
+            <input type="text" id="name" placeholder="Mohamed Benali" />
+          </div>
+          <div class="form-group">
+            <label>Titre professionnel <span class="required">*</span></label>
+            <input type="text" id="title" placeholder="Développeur Full Stack" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Email <span class="required">*</span></label>
+            <input type="email" id="email" placeholder="mohamed.benali@email.com" />
+          </div>
+          <div class="form-group">
+            <label>Téléphone</label>
+            <input type="text" id="phone" placeholder="+212 6 12 34 56 78" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Localisation</label>
+            <input type="text" id="location" placeholder="Casablanca, Maroc" />
+          </div>
+          <div class="form-group">
+            <label>LinkedIn / Portfolio</label>
+            <input type="text" id="linkedin" placeholder="linkedin.com/in/mohamed-benali" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Site web / Portfolio</label>
+          <input type="text" id="website" placeholder="https://mohamed-benali.dev" />
+        </div>
+
+        <div class="form-group">
+          <label>Résumé professionnel</label>
+          <textarea id="summary" rows="3" placeholder="Développeur Full Stack passionné avec plus de 3 ans d'expérience..."></textarea>
+        </div>
+      </div>
+
+      <!-- ===== STEP 2 : Expériences ===== -->
+      <div class="form-step" data-step="2">
+        <h3>Expériences professionnelles</h3>
+        <p class="subtitle">Ajoutez vos expériences clés</p>
+        <div id="experiencesContainer" class="entry-container"></div>
+        <button class="btn-add" id="addExperienceBtn"><i class="fas fa-plus"></i> Ajouter une expérience</button>
+      </div>
+
+      <!-- ===== STEP 3 : Formations ===== -->
+      <div class="form-step" data-step="3">
+        <h3>Formations</h3>
+        <p class="subtitle">Votre parcours académique</p>
+        <div id="educationsContainer" class="entry-container"></div>
+        <button class="btn-add" id="addEducationBtn"><i class="fas fa-plus"></i> Ajouter une formation</button>
+      </div>
+
+      <!-- ===== STEP 4 : Compétences ===== -->
+      <div class="form-step" data-step="4">
+        <h3>Compétences</h3>
+        <p class="subtitle">Ajoutez vos compétences techniques et soft skills</p>
+        <div class="tag-input-group">
+          <input type="text" id="skillInput" placeholder="JavaScript, React, Node.js..." />
+          <button class="btn-add" id="addSkillBtn"><i class="fas fa-plus"></i> Ajouter</button>
+        </div>
+        <div id="skillsContainer" class="tags-container"></div>
+      </div>
+
+      <!-- ===== STEP 5 : Langues ===== -->
+      <div class="form-step" data-step="5">
+        <h3>Langues</h3>
+        <p class="subtitle">Indiquez les langues que vous maîtrisez</p>
+        <div class="tag-input-group">
+          <input type="text" id="languageInput" placeholder="Français, Anglais, Arabe..." />
+          <button class="btn-add" id="addLanguageBtn"><i class="fas fa-plus"></i> Ajouter</button>
+        </div>
+        <div id="languagesContainer" class="tags-container"></div>
+      </div>
+
+      <!-- ===== STEP 6 : Centres d'intérêt ===== -->
+      <div class="form-step" data-step="6">
+        <h3>Centres d'intérêt</h3>
+        <p class="subtitle">Quelques passions qui vous définissent</p>
+        <div class="tag-input-group">
+          <input type="text" id="interestInput" placeholder="Lecture, Voyage, Sport..." />
+          <button class="btn-add" id="addInterestBtn"><i class="fas fa-plus"></i> Ajouter</button>
+        </div>
+        <div id="interestsContainer" class="tags-container"></div>
+      </div>
+
+      <!-- ===== STEP 7 : Aperçu final ===== -->
+      <div class="form-step" data-step="7">
+        <h3>Finalisation</h3>
+        <p class="subtitle">Votre CV est prêt ! Consultez l'aperçu et générez le PDF.</p>
+        <div style="background: var(--bg); border-radius: 12px; padding: 20px; text-align: center; margin-top: 10px;">
+          <i class="fas fa-check-circle" style="color: #16a34a; font-size: 2.5rem;"></i>
+          <p style="font-weight: 500; margin-top: 8px;">Toutes les informations sont renseignées.</p>
+          <p style="font-size:0.9rem; color:var(--text-light);">Vous pouvez maintenant générer votre CV en PDF.</p>
+          <button class="btn-pdf" id="generatePdfBtnFinal" style="margin-top: 16px; padding: 12px 36px; font-size:1rem;">
+            <i class="fas fa-file-pdf"></i> Télécharger le PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation -->
+      <div class="step-nav">
+        <button class="btn-nav prev" id="prevStepBtn"><i class="fas fa-arrow-left"></i> Précédent</button>
+        <button class="btn-nav next" id="nextStepBtn">Suivant <i class="fas fa-arrow-right"></i></button>
+      </div>
+    </div>
+
+    <!-- ==========================================================
+    PREVIEW PANEL
+    ========================================================== -->
+    <div class="panel" id="previewPanel">
+      <div class="panel-header">
+        <h2><i class="fas fa-eye"></i> Aperçu du CV</h2>
+        <div class="preview-toolbar">
+          <button class="active" id="templateModern"><i class="fas fa-layer-group"></i> Moderne</button>
+          <button id="darkModeToggle" class="btn-dark-toggle"><i class="fas fa-moon"></i></button>
+          <button class="btn-pdf" id="generatePdfBtn"><i class="fas fa-file-pdf"></i> PDF</button>
+        </div>
+      </div>
+
+      <div class="cv-preview-wrapper">
+        <div id="cv-preview">
+          <!-- Rendu par JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast">✅ CV généré avec succès !</div>
+
+  <script>
+    // ============================================================
+    //  DATA MODEL (avec données exemple)
+    // ============================================================
+    let cvData = {
+      photo: '',
+      name: 'Mohamed Benali',
+      title: 'Développeur Full Stack',
+      email: 'mohamed.benali@email.com',
+      phone: '+212 6 12 34 56 78',
+      location: 'Casablanca, Maroc',
+      linkedin: 'linkedin.com/in/mohamed-benali',
+      website: 'https://mohamed-benali.dev',
+      summary: `Développeur Full Stack passionné avec plus de 3 ans d'expérience dans la création d'applications web modernes et performantes. Spécialisé en JavaScript, React, Node.js et bases de données. Je transforme les idées en solutions digitales innovantes.`,
+      experiences: [{
+        company: 'Tech Solutions SARL',
+        position: 'Développeur Full Stack Senior',
+        start: '2021',
+        end: 'Présent',
+        description: `Développement d'applications web avec React et Node.js\nConception et intégration d'API RESTful\nOptimisation des performances et de l'expérience utilisateur\nEncadrement d'une équipe de 3 développeurs`
+      }, {
+        company: 'Digital Agency',
+        position: 'Développeur Full Stack',
+        start: '2019',
+        end: '2021',
+        description: `Développement de sites web responsive\nIntégration de maquettes Figma en React\nGestion des bases de données MongoDB\nMaintenance et amélioration des applications existantes`
+      }, {
+        company: 'Web Creators',
+        position: 'Développeur Frontend',
+        start: '2018',
+        end: '2019',
+        description: `Développement d'interfaces utilisateur avec React\nIntégration HTML/CSS/Javascript\nCollaboration avec les designers UI/UX`
+      }],
+      educations: [{
+        school: 'Université Hassan II',
+        degree: 'Master en Génie Informatique',
+        year: '2018 - 2020'
+      }, {
+        school: 'Université Hassan II',
+        degree: 'Licence en Informatique',
+        year: '2015 - 2018'
+      }],
+      skills: ['JavaScript', 'React.js', 'Node.js', 'TypeScript', 'Python', 'MongoDB', 'PostgreSQL', 'Docker',
+        'Git & GitHub'
+      ],
+      languages: ['Français', 'Anglais', 'Arabe'],
+      interests: ['Lecture', 'Voyage', 'Sport', 'Technologie']
+    };
+
+    let currentStep = 1;
+    const totalSteps = 7;
+    let darkMode = false;
+
+    // ============================================================
+    //  DOM REFS
+    // ============================================================
+    const $ = id => document.getElementById(id);
+    const photoInput = $('photoInput');
+    const photoPreview = $('photoPreview');
+    const nameInput = $('name');
+    const titleInput = $('title');
+    const emailInput = $('email');
+    const phoneInput = $('phone');
+    const locationInput = $('location');
+    const linkedinInput = $('linkedin');
+    const websiteInput = $('website');
+    const summaryInput = $('summary');
+    const skillsContainer = $('skillsContainer');
+    const skillInput = $('skillInput');
+    const addSkillBtn = $('addSkillBtn');
+    const languagesContainer = $('languagesContainer');
+    const languageInput = $('languageInput');
+    const addLanguageBtn = $('addLanguageBtn');
+    const interestsContainer = $('interestsContainer');
+    const interestInput = $('interestInput');
+    const addInterestBtn = $('addInterestBtn');
+    const expContainer = $('experiencesContainer');
+    const eduContainer = $('educationsContainer');
+    const addExpBtn = $('addExperienceBtn');
+    const addEduBtn = $('addEducationBtn');
+    const previewDiv = $('cv-preview');
+    const generatePdfBtn = $('generatePdfBtn');
+    const generatePdfBtnFinal = $('generatePdfBtnFinal');
+    const templateModern = $('templateModern');
+    const darkToggle = $('darkModeToggle');
+    const clearDataBtn = $('clearDataBtn');
+    const toast = $('toast');
+    const prevBtn = $('prevStepBtn');
+    const nextBtn = $('nextStepBtn');
+    const stepIndicator = $('stepIndicator');
+
+    // ============================================================
+    //  LOCAL STORAGE
+    // ============================================================
+    function saveToStorage() {
+      try {
+        localStorage.setItem('cvBuilderData', JSON.stringify(cvData));
+        localStorage.setItem('cvBuilderDark', JSON.stringify(darkMode));
+        localStorage.setItem('cvBuilderStep', String(currentStep));
+      } catch (e) {}
+    }
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem('cvBuilderData');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // Merge pour préserver les nouvelles clés
+          Object.keys(parsed).forEach(k => {
+            if (cvData.hasOwnProperty(k)) cvData[k] = parsed[k];
+          });
+        }
+        const dark = localStorage.getItem('cvBuilderDark');
+        if (dark !== null) darkMode = JSON.parse(dark);
+        const step = localStorage.getItem('cvBuilderStep');
+        if (step) currentStep = Math.min(Math.max(parseInt(step) || 1, 1), totalSteps);
+      } catch (e) {}
+    }
+
+    // ============================================================
+    //  TOAST
+    // ============================================================
+    let toastTimer;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    // ============================================================
+    //  STEP INDICATOR
+    // ============================================================
+    function renderStepIndicator() {
+      const labels = ['Informations', 'Expériences', 'Formations', 'Compétences', 'Langues', 'Intérêts', 'Finalisation'];
+      let html = '';
+      for (let i = 1; i <= totalSteps; i++) {
+        const isActive = i === currentStep;
+        const isDone = i < currentStep;
+        const cls = isActive ? 'active' : (isDone ? 'done' : '');
+        html += `
+          <div class="step-dot ${cls}">
+            <span class="circle">${i}</span>
+            <span class="label">${labels[i-1]}</span>
+          </div>
+        `;
+        if (i < totalSteps) {
+          html += `<div class="step-line ${isDone ? 'done' : ''}"></div>`;
+        }
+      }
+      stepIndicator.innerHTML = html;
+    }
+
+    // ============================================================
+    //  STEP NAVIGATION
+    // ============================================================
+    function goToStep(step) {
+      if (step < 1) step = 1;
+      if (step > totalSteps) step = totalSteps;
+      currentStep = step;
+
+      // Masquer toutes les étapes
+      document.querySelectorAll('.form-step').forEach(el => el.classList.remove('active'));
+      const target = document.querySelector(`.form-step[data-step="${step}"]`);
+      if (target) target.classList.add('active');
+
+      // Mise à jour des boutons
+      prevBtn.style.visibility = step === 1 ? 'hidden' : 'visible';
+      if (step === totalSteps) {
+        nextBtn.innerHTML = '<i class="fas fa-check"></i> Terminé';
+        nextBtn.disabled = false;
+      } else {
+        nextBtn.innerHTML = 'Suivant <i class="fas fa-arrow-right"></i>';
+        nextBtn.disabled = false;
+      }
+
+      renderStepIndicator();
+      saveToStorage();
+
+      // Scroll en haut du formulaire
+      document.getElementById('formPanel').scrollTop = 0;
+    }
+
+    // ============================================================
+    //  RENDER PREVIEW
+    // ============================================================
+    function renderPreview() {
+      // Récupérer les valeurs des champs
+      cvData.name = nameInput.value;
+      cvData.title = titleInput.value;
+      cvData.email = emailInput.value;
+      cvData.phone = phoneInput.value;
+      cvData.location = locationInput.value;
+      cvData.linkedin = linkedinInput.value;
+      cvData.website = websiteInput.value;
+      cvData.summary = summaryInput.value;
+
+      const data = cvData;
+
+      // Photo
+      const photoHtml = data.photo ?
+        `<img src="${data.photo}" class="photo" alt="photo" />` :
+        `<div class="photo" style="background:#cbd5e1; display:flex; align-items:center; justify-content:center; color:#64748b; font-size:0.8rem;">Photo</div>`;
+
+      // Skills
+      const skillsHtml = data.skills.map(s =>
+        `<span class="skill-tag">${s}</span>`
+      ).join('');
+
+      // Languages
+      const langsHtml = data.languages.map(l =>
+        `<span class="skill-tag">${l}</span>`
+      ).join('');
+
+      // Interests
+      const interestsHtml = data.interests.map(i =>
+        `<span class="interest-tag">${i}</span>`
+      ).join('');
+
+      // Experiences
+      const expHtml = data.experiences.map(exp => {
+        const descLines = exp.description ? exp.description.split('\n').filter(l => l.trim()) : [];
+        return `
+          <div class="exp-item">
+            <div class="exp-header">
+              <span>${exp.position || ''}</span>
+              <span>${exp.start || ''} - ${exp.end || ''}</span>
+            </div>
+            <div class="exp-sub">${exp.company || ''}</div>
+            ${descLines.length ? `<div class="exp-desc"><ul>${descLines.map(d => `<li>${d}</li>`).join('')}</ul></div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      // Educations
+      const eduHtml = data.educations.map(edu => `
+          <div class="edu-item">
+            <div class="edu-header">
+              <span>${edu.degree || ''}</span>
+              <span>${edu.year || ''}</span>
+            </div>
+            <div class="edu-sub">${edu.school || ''}</div>
+          </div>
+        `).join('');
+
+      // Contact items
+      const contactItems = [
+        { icon: 'fa-envelope', text: data.email },
+        { icon: 'fa-phone', text: data.phone },
+        { icon: 'fa-location-dot', text: data.location },
+        { icon: 'fa-linkedin', text: data.linkedin },
+        { icon: 'fa-globe', text: data.website },
+      ];
+
+      // Construction du template moderne
+      const html = `
+        <div class="cv-modern">
+          <div class="sidebar">
+            ${photoHtml}
+            <div>
+              <div class="section-title">Contact</div>
+              ${contactItems.map(item => item.text ? `
+                <div class="contact-item"><i class="fas ${item.icon}"></i> ${item.text}</div>
+              ` : '').join('')}
+            </div>
+            ${data.skills.length ? `
+              <div>
+                <div class="section-title">Compétences</div>
+                <div>${skillsHtml}</div>
+              </div>
+            ` : ''}
+            ${data.languages.length ? `
+              <div>
+                <div class="section-title">Langues</div>
+                <div>${langsHtml}</div>
+              </div>
+            ` : ''}
+            ${data.interests.length ? `
+              <div>
+                <div class="section-title">Centres d'intérêt</div>
+                <div>${interestsHtml}</div>
+              </div>
+            ` : ''}
+          </div>
+          <div class="main">
+            <div class="name">${data.name || 'Votre nom'}</div>
+            <div class="title">${data.title || 'Titre professionnel'}</div>
+            ${data.summary ? `<div class="summary">${data.summary}</div>` : ''}
+            ${data.experiences.length ? `<div class="section-title-main">Expériences professionnelles</div> ${expHtml}` : ''}
+            ${data.educations.length ? `<div class="section-title-main">Formations</div> ${eduHtml}` : ''}
+          </div>
+        </div>
+      `;
+
+      previewDiv.innerHTML = html;
+      saveToStorage();
+    }
+
+    // ============================================================
+    //  DYNAMIC ENTRIES : Experiences / Educations
+    // ============================================================
+    function renderExperienceEntries() {
+      expContainer.innerHTML = '';
+      cvData.experiences.forEach((exp, index) => {
+        const card = document.createElement('div');
+        card.className = 'entry-card';
+        card.innerHTML = `
+          <button class="remove-btn" data-index="${index}" data-type="exp"><i class="fas fa-times"></i></button>
+          <div class="form-row">
+            <div class="form-group"><label>Entreprise</label><input class="exp-company" value="${exp.company || ''}" placeholder="Nom de l'entreprise" /></div>
+            <div class="form-group"><label>Poste</label><input class="exp-position" value="${exp.position || ''}" placeholder="Intitulé" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Début</label><input class="exp-start" value="${exp.start || ''}" placeholder="2019" /></div>
+            <div class="form-group"><label>Fin</label><input class="exp-end" value="${exp.end || ''}" placeholder="2021" /></div>
+          </div>
+          <div class="form-group"><label>Description (une réalisation par ligne)</label><textarea class="exp-desc" rows="3" placeholder="Développement d'applications...">${exp.description || ''}</textarea></div>
+        `;
+        expContainer.appendChild(card);
+
+        const inputs = card.querySelectorAll('input, textarea');
+        inputs.forEach(inp => {
+          inp.addEventListener('input', () => {
+            const idx = parseInt(card.querySelector('.remove-btn').dataset.index);
+            cvData.experiences[idx] = {
+              company: card.querySelector('.exp-company').value,
+              position: card.querySelector('.exp-position').value,
+              start: card.querySelector('.exp-start').value,
+              end: card.querySelector('.exp-end').value,
+              description: card.querySelector('.exp-desc').value,
+            };
+            renderPreview();
+          });
+        });
+      });
+
+      expContainer.querySelectorAll('.remove-btn[data-type="exp"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.index);
+          cvData.experiences.splice(idx, 1);
+          renderExperienceEntries();
+          renderPreview();
+        });
+      });
+    }
+
+    function renderEducationEntries() {
+      eduContainer.innerHTML = '';
+      cvData.educations.forEach((edu, index) => {
+        const card = document.createElement('div');
+        card.className = 'entry-card';
+        card.innerHTML = `
+          <button class="remove-btn" data-index="${index}" data-type="edu"><i class="fas fa-times"></i></button>
+          <div class="form-row">
+            <div class="form-group"><label>École / Université</label><input class="edu-school" value="${edu.school || ''}" placeholder="Nom" /></div>
+            <div class="form-group"><label>Diplôme</label><input class="edu-degree" value="${edu.degree || ''}" placeholder="Master, Licence..." /></div>
+          </div>
+          <div class="form-group"><label>Année</label><input class="edu-year" value="${edu.year || ''}" placeholder="2018 - 2020" /></div>
+        `;
+        eduContainer.appendChild(card);
+
+        const inputs = card.querySelectorAll('input');
+        inputs.forEach(inp => {
+          inp.addEventListener('input', () => {
+            const idx = parseInt(card.querySelector('.remove-btn').dataset.index);
+            cvData.educations[idx] = {
+              school: card.querySelector('.edu-school').value,
+              degree: card.querySelector('.edu-degree').value,
+              year: card.querySelector('.edu-year').value,
+            };
+            renderPreview();
+          });
+        });
+      });
+
+      eduContainer.querySelectorAll('.remove-btn[data-type="edu"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.index);
+          cvData.educations.splice(idx, 1);
+          renderEducationEntries();
+          renderPreview();
+        });
+      });
+    }
+
+    // ============================================================
+    //  TAGS : Skills, Languages, Interests
+    // ============================================================
+    function renderTags(container, items, onRemove) {
+      container.innerHTML = '';
+      items.forEach((item, index) => {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.innerHTML = `${item} <span class="remove-tag" data-index="${index}"><i class="fas fa-times-circle"></i></span>`;
+        container.appendChild(tag);
+      });
+      container.querySelectorAll('.remove-tag').forEach(el => {
+        el.addEventListener('click', () => {
+          const idx = parseInt(el.dataset.index);
+          onRemove(idx);
+        });
+      });
+    }
+
+    function addTag(input, items, container, onAdd) {
+      const val = input.value.trim();
+      if (val && !items.includes(val)) {
+        onAdd(val);
+        input.value = '';
+        input.focus();
+        renderPreview();
+      } else if (val) {
+        showToast('⚠️ Élément déjà ajouté');
+      }
+    }
+
+    // ============================================================
+    //  PHOTO
+    // ============================================================
+    function handlePhoto(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        cvData.photo = e.target.result;
+        photoPreview.src = cvData.photo;
+        renderPreview();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ============================================================
+    //  BIND FORM INPUTS
+    // ============================================================
+    function bindTextInput(input, key) {
+      input.addEventListener('input', () => {
+        cvData[key] = input.value;
+        renderPreview();
+      });
+    }
+
+    // ============================================================
+    //  INIT
+    // ============================================================
+    function init() {
+      loadFromStorage();
+
+      // Appliquer dark mode
+      if (darkMode) document.documentElement.setAttribute('data-theme', 'dark');
+      darkToggle.innerHTML = darkMode ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+
+      // Remplir les champs depuis cvData
+      nameInput.value = cvData.name || '';
+      titleInput.value = cvData.title || '';
+      emailInput.value = cvData.email || '';
+      phoneInput.value = cvData.phone || '';
+      locationInput.value = cvData.location || '';
+      linkedinInput.value = cvData.linkedin || '';
+      websiteInput.value = cvData.website || '';
+      summaryInput.value = cvData.summary || '';
+      if (cvData.photo) photoPreview.src = cvData.photo;
+
+      // Rendre les entries
+      renderExperienceEntries();
+      renderEducationEntries();
+
+      // Rendre les tags
+      renderTags(skillsContainer, cvData.skills, (idx) => {
+        cvData.skills.splice(idx, 1);
+        renderPreview();
+      });
+      renderTags(languagesContainer, cvData.languages, (idx) => {
+        cvData.languages.splice(idx, 1);
+        renderPreview();
+      });
+      renderTags(interestsContainer, cvData.interests, (idx) => {
+        cvData.interests.splice(idx, 1);
+        renderPreview();
+      });
+
+      // Bind des champs
+      bindTextInput(nameInput, 'name');
+      bindTextInput(titleInput, 'title');
+      bindTextInput(emailInput, 'email');
+      bindTextInput(phoneInput, 'phone');
+      bindTextInput(locationInput, 'location');
+      bindTextInput(linkedinInput, 'linkedin');
+      bindTextInput(websiteInput, 'website');
+      bindTextInput(summaryInput, 'summary');
+
+      // Photo
+      photoInput.addEventListener('change', (e) => {
+        if (e.target.files.length) handlePhoto(e.target.files[0]);
+      });
+
+      // Skills
+      addSkillBtn.addEventListener('click', () => addTag(skillInput, cvData.skills, skillsContainer, (v) => {
+        cvData.skills.push(v);
+        renderTags(skillsContainer, cvData.skills, (idx) => {
+          cvData.skills.splice(idx, 1);
+          renderPreview();
+        });
+        renderPreview();
+      }));
+      skillInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault();
+          addSkillBtn.click(); }
+      });
+
+      // Languages
+      addLanguageBtn.addEventListener('click', () => addTag(languageInput, cvData.languages, languagesContainer, (v) => {
+        cvData.languages.push(v);
+        renderTags(languagesContainer, cvData.languages, (idx) => {
+          cvData.languages.splice(idx, 1);
+          renderPreview();
+        });
+        renderPreview();
+      }));
+      languageInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault();
+          addLanguageBtn.click(); }
+      });
+
+      // Interests
+      addInterestBtn.addEventListener('click', () => addTag(interestInput, cvData.interests, interestsContainer, (v) => {
+        cvData.interests.push(v);
+        renderTags(interestsContainer, cvData.interests, (idx) => {
+          cvData.interests.splice(idx, 1);
+          renderPreview();
+        });
+        renderPreview();
+      }));
+      interestInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault();
+          addInterestBtn.click(); }
+      });
+
+      // Add exp / edu
+      addExpBtn.addEventListener('click', () => {
+        cvData.experiences.push({ company: '', position: '', start: '', end: '', description: '' });
+        renderExperienceEntries();
+        renderPreview();
+      });
+      addEduBtn.addEventListener('click', () => {
+        cvData.educations.push({ school: '', degree: '', year: '' });
+        renderEducationEntries();
+        renderPreview();
+      });
+
+      // Dark mode
+      darkToggle.addEventListener('click', () => {
+        darkMode = !darkMode;
+        document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+        darkToggle.innerHTML = darkMode ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+        localStorage.setItem('cvBuilderDark', JSON.stringify(darkMode));
+      });
+
+      // Clear data
+      clearDataBtn.addEventListener('click', () => {
+        if (confirm('Effacer toutes les données ?')) {
+          cvData = {
+            photo: '',
+            name: '',
+            title: '',
+            email: '',
+            phone: '',
+            location: '',
+            linkedin: '',
+            website: '',
+            summary: '',
+            experiences: [],
+            educations: [],
+            skills: [],
+            languages: [],
+            interests: []
+          };
+          nameInput.value = '';
+          titleInput.value = '';
+          emailInput.value = '';
+          phoneInput.value = '';
+          locationInput.value = '';
+          linkedinInput.value = '';
+          websiteInput.value = '';
+          summaryInput.value = '';
+          photoPreview.src = '';
+          photoInput.value = '';
+          renderExperienceEntries();
+          renderEducationEntries();
+          renderTags(skillsContainer, cvData.skills, () => {});
+          renderTags(languagesContainer, cvData.languages, () => {});
+          renderTags(interestsContainer, cvData.interests, () => {});
+          renderPreview();
+          showToast('🗑️ Données effacées');
+        }
+      });
+
+      // Navigation
+      prevBtn.addEventListener('click', () => goToStep(currentStep - 1));
+      nextBtn.addEventListener('click', () => {
+        if (currentStep === totalSteps) {
+          // Dernière étape : générer PDF
+          generatePDF();
+        } else {
+          goToStep(currentStep + 1);
+        }
+      });
+
+      // PDF
+      generatePdfBtn.addEventListener('click', generatePDF);
+      generatePdfBtnFinal.addEventListener('click', generatePDF);
+
+      // Aller à l'étape sauvegardée
+      goToStep(currentStep);
+      renderPreview();
+    }
+
+    // ============================================================
+    //  PDF GENERATION
+    // ============================================================
+    function generatePDF() {
+      const btn = generatePdfBtn;
+      const btnFinal = generatePdfBtnFinal;
+      const btns = [btn, btnFinal];
+      btns.forEach(b => {
+        b.disabled = true;
+        b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Génération...';
+      });
+
+      const element = document.querySelector('.cv-preview-wrapper');
+      const originalPadding = element.style.padding;
+      element.style.padding = '20px';
+
+      html2canvas(element, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+        logging: false,
+        allowTaint: false,
+        useCORS: true,
+        width: element.scrollWidth,
+        height: element.scrollHeight,
+      }).then(canvas => {
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = 210;
+        const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+
+        let heightLeft = pdfHeight;
+        let position = 0;
+        const pageHeight = 297;
+
+        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
+        heightLeft -= pageHeight;
+
+        while (heightLeft > 0) {
+          position = heightLeft - pdfHeight;
+          pdf.addPage();
+          pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
+          heightLeft -= pageHeight;
+        }
+
+        pdf.save('CV_Mohamed_Benali.pdf');
+        showToast('✅ PDF généré avec succès !');
+      }).catch(err => {
+        console.error(err);
+        showToast('❌ Erreur lors de la génération du PDF');
+      }).finally(() => {
+        element.style.padding = originalPadding;
+        btns.forEach(b => {
+          b.disabled = false;
+          b.innerHTML = '<i class="fas fa-file-pdf"></i> PDF';
+        });
+      });
+    }
+
+    // ============================================================
+    //  START
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+
+</body>
+</html>
