@@ -24,4 +24,4 @@ Un générateur de CV en ligne, 100% HTML/CSS/JS, avec formulaire en 7 étapes, 
 Ouvrez simplement `index.html` dans votre navigateur.
 
 ## 🌐 Démo
-[Lien vers votre GitHub Pages]
+[https://github.com/exaucefunezo/mon-cv-generator/blob/main/README.md
